@@ -28,6 +28,7 @@ import AddMedicationForm from "./AddMedicationForm";
 import NotificationDashboard from "./NotificationDashboard";
 import { getUserDetail } from "@/api/service";
 import { ModeToggle } from "./theme/mode-toggle";
+import { THEME_STORAGE_KEY } from "./theme/theme-context";
 
 interface TimeWindow {
   id: string;
@@ -48,6 +49,13 @@ interface Medication {
 
 const Home = () => {
   const navigate = useNavigate();
+
+  const handleLogout = () => {
+    const theme = localStorage.getItem(THEME_STORAGE_KEY);
+    localStorage.clear();
+    if (theme !== null) localStorage.setItem(THEME_STORAGE_KEY, theme);
+    window.location.href = "/";
+  };
   // State for selected date
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
@@ -570,12 +578,7 @@ const Home = () => {
                   <span>Profile</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => {
-                    // Clear all local storage data
-                    localStorage.clear();
-                    // Redirect to login page
-                    window.location.href = "/";
-                  }}
+                  onClick={handleLogout}
                 >
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Logout</span>
@@ -616,12 +619,7 @@ const Home = () => {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={() => {
-                    // Clear all local storage data
-                    localStorage.clear();
-                    // Redirect to login page
-                    window.location.href = "/";
-                  }}
+                  onClick={handleLogout}
                 >
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Logout</span>
