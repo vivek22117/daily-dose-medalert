@@ -20,10 +20,7 @@ describe("index.html pre-paint theme script", () => {
     document.documentElement.style.colorScheme = "";
   });
 
-  it("uses the same storage key as ThemeProvider", () => {
-    expect(script).toContain(`"${THEME_STORAGE_KEY}"`);
-  });
-
+  // Stored values that disagree with the OS setting prove the script reads THEME_STORAGE_KEY.
   it.each([
     [null, true, "dark"],
     [null, false, "light"],
