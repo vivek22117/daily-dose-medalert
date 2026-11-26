@@ -35,6 +35,7 @@ import {
   getUserDetail,
 } from "@/api/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ModeToggle } from "./theme/mode-toggle";
 
 interface AuthFlowProps {
   isNewUser?: boolean;
@@ -390,10 +391,10 @@ const AuthFlow = ({
         return (
           <form onSubmit={handleSubmitPhone}>
             <CardHeader>
-              <CardTitle className="text-2xl font-bold text-center text-green-700">
+              <CardTitle className="text-2xl font-bold text-center text-green-700 dark:text-green-400">
                 {isNewUser ? "Create Account" : "Welcome Back"}
               </CardTitle>
-              <CardDescription className="text-center text-green-600">
+              <CardDescription className="text-center text-green-600 dark:text-green-400">
                 {isNewUser
                   ? welcomeMsg || "Enter your phone number to get started"
                   : "Your session has expired. Please verify your identity to continue."}
@@ -408,8 +409,8 @@ const AuthFlow = ({
               )}
               <div className="flex flex-col space-y-4">
                 <div className="flex items-center justify-center mb-6">
-                  <div className="bg-green-100 p-4 rounded-full">
-                    <Smartphone className="h-8 w-8 text-green-600" />
+                  <div className="bg-green-100 dark:bg-green-900/40 p-4 rounded-full">
+                    <Smartphone className="h-8 w-8 text-green-600 dark:text-green-400" />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -423,7 +424,7 @@ const AuthFlow = ({
                     required
                   />
                   {testMode && (
-                    <div className="mt-1 text-xs text-green-600">
+                    <div className="mt-1 text-xs text-green-600 dark:text-green-400">
                       Test mode: Any phone number will work
                     </div>
                   )}
@@ -433,7 +434,7 @@ const AuthFlow = ({
             <CardFooter className="flex justify-end">
               <Button
                 type="submit"
-                className="bg-green-600 hover:bg-green-700 transition-colors duration-300 shadow-md"
+                className="bg-green-600 text-white hover:bg-green-700 transition-colors duration-300 shadow-md"
                 disabled={loading}
               >
                 {loading ? (
@@ -484,9 +485,9 @@ const AuthFlow = ({
                 </div>
                 <div className="flex items-center justify-center text-sm">
                   {resendTimer > 0 ? (
-                    <span className="text-gray-500">
+                    <span className="text-muted-foreground">
                       Resend OTP in{" "}
-                      <span className="font-semibold text-green-600">
+                      <span className="font-semibold text-green-600 dark:text-green-400">
                         {resendTimer}s
                       </span>
                     </span>
@@ -495,7 +496,7 @@ const AuthFlow = ({
                       type="button"
                       onClick={handleResendOtp}
                       disabled={resendLoading}
-                      className="text-green-600 hover:text-green-800 font-semibold underline disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                      className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 font-semibold underline disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
                     >
                       {resendLoading ? (
                         <>
@@ -516,7 +517,7 @@ const AuthFlow = ({
               </Button>
               <Button
                 type="submit"
-                className="bg-green-600 hover:bg-green-700 transition-colors duration-300 shadow-md"
+                className="bg-green-600 text-white hover:bg-green-700 transition-colors duration-300 shadow-md"
                 disabled={loading}
               >
                 {loading ? (
@@ -569,16 +570,16 @@ const AuthFlow = ({
                         setShowCityDropdown(true);
                       }
                     }}
-                    className="border-green-200 focus:border-green-500"
+                    className="border-green-200 dark:border-green-800 focus:border-green-500"
                   />
 
                   {/* City Dropdown */}
                   {showCityDropdown && filteredCities.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                    <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-card border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
                       {filteredCities.map((cityItem) => (
                         <div
                           key={cityItem.id || cityItem}
-                          className="px-3 py-2 hover:bg-green-50 cursor-pointer text-sm"
+                          className="px-3 py-2 hover:bg-green-50 dark:hover:bg-green-950/40 cursor-pointer text-sm"
                           onClick={() =>
                             handleCitySelection(cityItem.name || cityItem)
                           }
@@ -593,7 +594,7 @@ const AuthFlow = ({
                   {showCityDropdown &&
                     cities.length === 0 &&
                     cityInputValue.length > 0 && (
-                      <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-card border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
                         {[
                           "Mumbai",
                           "Pune",
@@ -611,7 +612,7 @@ const AuthFlow = ({
                           .map((fallbackCity) => (
                             <div
                               key={fallbackCity}
-                              className="px-3 py-2 hover:bg-green-50 cursor-pointer text-sm"
+                              className="px-3 py-2 hover:bg-green-50 dark:hover:bg-green-950/40 cursor-pointer text-sm"
                               onClick={() => handleCitySelection(fallbackCity)}
                             >
                               {fallbackCity}
@@ -620,7 +621,7 @@ const AuthFlow = ({
                       </div>
                     )}
 
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Start typing to search for your city
                   </p>
                 </div>
@@ -632,7 +633,7 @@ const AuthFlow = ({
               </Button>
               <Button
                 type="button"
-                className="bg-green-600 hover:bg-green-700 transition-colors duration-300 shadow-md"
+                className="bg-green-600 text-white hover:bg-green-700 transition-colors duration-300 shadow-md"
                 onClick={async () => {
                   if (!city || loading) return;
 
@@ -699,15 +700,17 @@ const AuthFlow = ({
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-green-50">
+    <div className="flex items-center justify-center min-h-screen bg-green-50 dark:bg-green-950/40">
+      {/* Top bar theme toggle */}
+      <ModeToggle floating />
       <div className="w-full max-w-md p-4">
-        <Card className="w-full bg-white shadow-lg border border-green-100">
+        <Card className="w-full bg-card shadow-lg border border-green-100 dark:border-green-900">
           <div className="px-6 pt-6">
-            <Progress value={progress} className="h-2 bg-green-100" />
-            <div className="mt-2 text-xs text-gray-500 text-right">
+            <Progress value={progress} className="h-2 bg-green-100 dark:bg-green-900/40" />
+            <div className="mt-2 text-xs text-muted-foreground text-right">
               Step {step} of {totalSteps}
               {testMode && (
-                <span className="ml-2 text-green-600 font-bold">
+                <span className="ml-2 text-green-600 dark:text-green-400 font-bold">
                   (Test Mode)
                 </span>
               )}
@@ -727,7 +730,7 @@ const AuthFlow = ({
                 )}
                 {step < totalSteps && (
                   <Button
-                    className="ml-auto bg-green-600 hover:bg-green-700 transition-colors duration-300 shadow-md"
+                    className="ml-auto bg-green-600 text-white hover:bg-green-700 transition-colors duration-300 shadow-md"
                     onClick={() => setStep(Math.min(totalSteps, step + 1))}
                   >
                     Skip to Next Step

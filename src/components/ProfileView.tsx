@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getUserDetail, updateUserDetail, getCity } from "@/api/service";
+import { ModeToggle } from "./theme/mode-toggle";
 
 interface UserData {
   name?: string;
@@ -184,29 +185,29 @@ const ProfileView = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-muted/40 flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-emerald-500"></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-muted/40">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+      <header className="sticky top-0 z-10 bg-card border-b border-border shadow-sm">
         <div className="container flex items-center justify-between h-16 px-4 mx-auto">
           <div className="flex items-center space-x-4">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => navigate("/home")}
-              className="text-emerald-700 hover:bg-emerald-50"
+              className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
             >
               <ArrowLeft className="w-5 h-5" />
             </Button>
-            <h1 className="text-xl font-semibold text-emerald-700">Profile</h1>
+            <h1 className="text-xl font-semibold text-emerald-700 dark:text-emerald-400">Profile</h1>
           </div>
-
+          <ModeToggle />
         </div>
       </header>
 
@@ -214,19 +215,19 @@ const ProfileView = () => {
       <main className="container px-4 py-6 mx-auto max-w-2xl">
         {/* Success/Error Messages */}
         {success && (
-          <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-green-700">
+          <div className="mb-4 p-4 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-lg text-green-700 dark:text-green-400">
             {success}
           </div>
         )}
         {error && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+          <div className="mb-4 p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400">
             {error}
           </div>
         )}
 
-        <Card className="border-emerald-100">
+        <Card className="border-emerald-100 dark:border-emerald-900">
           <CardHeader className="flex flex-row items-center justify-between pb-4">
-            <CardTitle className="flex items-center space-x-2 text-emerald-700">
+            <CardTitle className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400">
               <User className="w-5 h-5" />
               <span>Personal Information</span>
             </CardTitle>
@@ -235,7 +236,7 @@ const ProfileView = () => {
                 variant="outline"
                 size="sm"
                 onClick={handleEdit}
-                className="text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                className="text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
               >
                 <Edit2 className="w-4 h-4 mr-2" />
                 Edit
@@ -256,12 +257,12 @@ const ProfileView = () => {
                   value={editData.name}
                   onChange={(e) => handleInputChange("name", e.target.value)}
                   placeholder="Enter your name"
-                  className="border-emerald-200 focus:border-emerald-500"
+                  className="border-emerald-200 dark:border-emerald-800 focus:border-emerald-500"
                 />
               ) : (
-                <div className="p-3 bg-gray-50 rounded-md border">
+                <div className="p-3 bg-muted/40 rounded-md border">
                   {userData.name || (
-                    <span className="text-gray-500 italic">
+                    <span className="text-muted-foreground italic">
                       Name not provided
                     </span>
                   )}
@@ -282,12 +283,12 @@ const ProfileView = () => {
                   value={editData.phone}
                   onChange={(e) => handleInputChange("phone", e.target.value)}
                   placeholder="Enter your phone number"
-                  className="border-emerald-200 focus:border-emerald-500"
+                  className="border-emerald-200 dark:border-emerald-800 focus:border-emerald-500"
                 />
               ) : (
-                <div className="p-3 bg-gray-50 rounded-md border">
+                <div className="p-3 bg-muted/40 rounded-md border">
                   {userData.phone || (
-                    <span className="text-gray-500 italic">
+                    <span className="text-muted-foreground italic">
                       Phone not provided
                     </span>
                   )}
@@ -307,7 +308,7 @@ const ProfileView = () => {
                   onValueChange={(value) => handleInputChange("city", value)}
                   disabled={citiesLoading}
                 >
-                  <SelectTrigger className="border-emerald-200 focus:border-emerald-500">
+                  <SelectTrigger className="border-emerald-200 dark:border-emerald-800 focus:border-emerald-500">
                     <SelectValue
                       placeholder={
                         citiesLoading ? "Loading cities..." : "Select your city"
@@ -324,9 +325,9 @@ const ProfileView = () => {
                   </SelectContent>
                 </Select>
               ) : (
-                <div className="p-3 bg-gray-50 rounded-md border">
+                <div className="p-3 bg-muted/40 rounded-md border">
                   {userData.city || (
-                    <span className="text-gray-500 italic">
+                    <span className="text-muted-foreground italic">
                       City not provided
                     </span>
                   )}
@@ -340,7 +341,7 @@ const ProfileView = () => {
                 <Button
                   onClick={handleSave}
                   disabled={isSaving}
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                  className="flex-1 bg-emerald-600 text-white hover:bg-emerald-700"
                 >
                   {isSaving ? (
                     <div className="flex items-center space-x-2">
@@ -358,7 +359,7 @@ const ProfileView = () => {
                   variant="outline"
                   onClick={handleCancel}
                   disabled={isSaving}
-                  className="flex-1 border-gray-300 hover:bg-gray-50"
+                  className="flex-1 border-input hover:bg-muted/50"
                 >
                   <X className="w-4 h-4 mr-2" />
                   Cancel
@@ -370,15 +371,15 @@ const ProfileView = () => {
 
         {/* Additional Info */}
         {!userData.name && !isEditing && (
-          <Card className="mt-6 border-amber-200 bg-amber-50">
+          <Card className="mt-6 border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40">
             <CardContent className="p-4">
               <div className="flex items-start space-x-3">
                 <div className="w-2 h-2 bg-amber-500 rounded-full mt-2 flex-shrink-0"></div>
                 <div>
-                  <p className="text-amber-800 font-medium">
+                  <p className="text-amber-800 dark:text-amber-300 font-medium">
                     Complete Your Profile
                   </p>
-                  <p className="text-amber-700 text-sm mt-1">
+                  <p className="text-amber-700 dark:text-amber-400 text-sm mt-1">
                     Add your name to personalize your medication reminders and
                     improve your experience.
                   </p>

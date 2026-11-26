@@ -227,30 +227,30 @@ const MedicationTimeWindow = ({
   };
 
   return (
-    <Card className="w-full bg-white shadow-sm border-green-100 mb-4">
+    <Card className="w-full bg-card shadow-sm border-green-100 dark:border-green-900 mb-4">
       <CardHeader className="pb-2">
         <div className="flex justify-between items-center">
           <div className="flex flex-col">
-            <CardTitle className="text-lg font-medium text-green-800">
+            <CardTitle className="text-lg font-medium text-green-800 dark:text-green-300">
               {name || title}
               {isActive && (
-                <span className="ml-2 text-xs font-normal bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
+                <span className="ml-2 text-xs font-normal bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 px-2 py-0.5 rounded-full">
                   Active • {remainingTime}
                 </span>
               )}
               {isNext && (
-                <span className="ml-2 text-xs font-normal bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                <span className="ml-2 text-xs font-normal bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">
                   Next Up
                 </span>
               )}
               {isPast && (
-                <span className="ml-2 text-xs font-normal bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">
+                <span className="ml-2 text-xs font-normal bg-muted text-foreground/80 px-2 py-0.5 rounded-full">
                   Past
                 </span>
               )}
             </CardTitle>
             {planet && (
-              <p className="text-sm text-green-600 font-medium mt-1">
+              <p className="text-sm text-green-600 dark:text-green-400 font-medium mt-1">
                 {planet}
               </p>
             )}
@@ -269,9 +269,9 @@ const MedicationTimeWindow = ({
                       }
                     >
                       {notificationEnabled ? (
-                        <Bell className="h-4 w-4 text-green-600" />
+                        <Bell className="h-4 w-4 text-green-600 dark:text-green-400" />
                       ) : (
-                        <BellOff className="h-4 w-4 text-gray-400" />
+                        <BellOff className="h-4 w-4 text-muted-foreground/70" />
                       )}
                     </Button>
                   </TooltipTrigger>
@@ -283,7 +283,7 @@ const MedicationTimeWindow = ({
                 </Tooltip>
               </TooltipProvider>
             )}
-            <div className="flex items-center text-sm text-green-600">
+            <div className="flex items-center text-sm text-green-600 dark:text-green-400">
               <Clock className="h-4 w-4 mr-1" />
               <span>{timeRange}</span>
             </div>
@@ -295,7 +295,7 @@ const MedicationTimeWindow = ({
           {medications.map((medication) => (
             <div
               key={medication.id}
-              className="flex items-center justify-between p-2 rounded-md hover:bg-green-50"
+              className="flex items-center justify-between p-2 rounded-md hover:bg-green-50 dark:hover:bg-green-950/40"
             >
               <div className="flex items-center space-x-3">
                 <Checkbox
@@ -308,21 +308,21 @@ const MedicationTimeWindow = ({
                       !medication.taken,
                     );
                   }}
-                  className="border-green-400 data-[state=checked]:bg-green-600 data-[state=checked]:text-white disabled:opacity-50"
+                  className="border-green-400 dark:border-green-600 data-[state=checked]:bg-green-600 data-[state=checked]:text-white disabled:opacity-50"
                 />
                 <label
                   htmlFor={`medication-${medication.id}`}
-                  className={`text-sm font-medium cursor-pointer ${medication.taken ? "line-through text-gray-400" : "text-gray-700"}`}
+                  className={`text-sm font-medium cursor-pointer ${medication.taken ? "line-through text-muted-foreground/70" : "text-foreground/80"}`}
                 >
                   {medication.name}
-                  <span className="ml-2 text-xs text-gray-500">
+                  <span className="ml-2 text-xs text-muted-foreground">
                     {medication.dosage}
                   </span>
                 </label>
               </div>
               <div className="flex items-center space-x-2">
                 {medication.taken && (
-                  <span className="text-xs text-green-600 flex items-center">
+                  <span className="text-xs text-green-600 dark:text-green-400 flex items-center">
                     <Check className="h-3 w-3 mr-1" /> Taken
                   </span>
                 )}
@@ -332,7 +332,7 @@ const MedicationTimeWindow = ({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-6 w-6 text-gray-400 hover:text-gray-600"
+                        className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
                         onClick={() => handleEditMedication(medication)}
                       >
                         <Edit3 className="h-3 w-3" />
@@ -348,13 +348,13 @@ const MedicationTimeWindow = ({
 
         {medications.length > 0 && (
           <div className="mt-4">
-            <div className="flex justify-between items-center mb-1 text-xs text-gray-500">
+            <div className="flex justify-between items-center mb-1 text-xs text-muted-foreground">
               <span>Progress</span>
               <span>
                 {takenCount}/{medications.length} taken
               </span>
             </div>
-            <Progress value={progressPercentage} className="h-2 bg-green-100" />
+            <Progress value={progressPercentage} className="h-2 bg-green-100 dark:bg-green-900/40" />
           </div>
         )}
 
@@ -362,7 +362,7 @@ const MedicationTimeWindow = ({
           <div className="mt-3 text-center">
             <Button
               variant="ghost"
-              className="text-green-600 text-sm hover:text-green-700 hover:bg-green-50"
+              className="text-green-600 dark:text-green-400 text-sm hover:text-green-700 dark:hover:text-green-300 hover:bg-green-50 dark:hover:bg-green-950/40"
             >
               <Check className="h-4 w-4 mr-1" /> All medications taken
             </Button>
@@ -380,43 +380,43 @@ const MedicationTimeWindow = ({
             <div className="space-y-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-foreground/80">
                     Name
                   </label>
-                  <p className="text-sm text-gray-900 mt-1">
+                  <p className="text-sm text-foreground mt-1">
                     {selectedMedication.name}
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-foreground/80">
                     Dosage
                   </label>
-                  <p className="text-sm text-gray-900 mt-1">
+                  <p className="text-sm text-foreground mt-1">
                     {selectedMedication.dosage}
                   </p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-foreground/80">
                     Time
                   </label>
-                  <p className="text-sm text-gray-900 mt-1">{timeRange}</p>
+                  <p className="text-sm text-foreground mt-1">{timeRange}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-foreground/80">
                     Schedule
                   </label>
-                  <p className="text-sm text-gray-900 mt-1">
+                  <p className="text-sm text-foreground mt-1">
                     {formatSchedule(selectedMedication.schedule)}
                   </p>
                 </div>
               </div>
               <div>
-                <label className="text-sm font-medium text-gray-700">
+                <label className="text-sm font-medium text-foreground/80">
                   Notifications
                 </label>
-                <p className="text-sm text-gray-900 mt-1">
+                <p className="text-sm text-foreground mt-1">
                   {selectedMedication.notify !== false ? "Enabled" : "Disabled"}
                 </p>
               </div>
@@ -434,7 +434,7 @@ const MedicationTimeWindow = ({
                   variant="destructive"
                   onClick={() => handleDeleteMedication(selectedMedication)}
                   disabled={isDeleting}
-                  className="bg-red-600 hover:bg-red-700"
+                  className="bg-red-600 text-white hover:bg-red-700"
                 >
                   {isDeleting ? (
                     <div className="flex items-center">

@@ -27,6 +27,7 @@ import MedicationTimeWindow from "./MedicationTimeWindow";
 import AddMedicationForm from "./AddMedicationForm";
 import NotificationDashboard from "./NotificationDashboard";
 import { getUserDetail } from "@/api/service";
+import { ModeToggle } from "./theme/mode-toggle";
 
 interface TimeWindow {
   id: string;
@@ -534,9 +535,9 @@ const Home = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-muted/40">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+      <header className="sticky top-0 z-10 bg-card border-b border-border shadow-sm">
         <div className="container flex items-center justify-between h-16 px-4 mx-auto">
           {/* Desktop View */}
           <div className="hidden md:flex items-center">
@@ -544,7 +545,7 @@ const Home = () => {
               variant="outline"
               size="sm"
               onClick={() => navigate("/landing")}
-              className="text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-300"
+              className="text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:border-emerald-300 dark:hover:border-emerald-700"
             >
               Today's Thought
             </Button>
@@ -554,7 +555,7 @@ const Home = () => {
           <div className="md:hidden flex items-center">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-emerald-700">
+                <Button variant="ghost" size="sm" className="text-emerald-700 dark:text-emerald-400">
                   <Menu className="w-5 h-5" />
                 </Button>
               </DropdownMenuTrigger>
@@ -585,22 +586,23 @@ const Home = () => {
 
           {/* App Title - Centered */}
           <div className="flex items-center space-x-2 absolute left-1/2 transform -translate-x-1/2">
-            <Calendar className="w-6 h-6 text-emerald-600" />
-            <h1 className="text-xl font-semibold text-emerald-700">
+            <Calendar className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+            <h1 className="text-xl font-semibold text-emerald-700 dark:text-emerald-400">
               MedRemind
             </h1>
           </div>
 
           {/* Desktop Profile Menu */}
-          <div className="hidden md:flex items-center">
+          <div className="hidden md:flex items-center gap-2">
+            <ModeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Avatar className="w-8 h-8 border border-emerald-200 cursor-pointer">
+                <Avatar className="w-8 h-8 border border-emerald-200 dark:border-emerald-800 cursor-pointer">
                   <AvatarImage
                     src="https://api.dicebear.com/7.x/avataaars/svg?seed=user123"
                     alt="User"
                   />
-                  <AvatarFallback className="bg-emerald-100 text-emerald-700">
+                  <AvatarFallback className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">
                     US
                   </AvatarFallback>
                 </Avatar>
@@ -628,8 +630,10 @@ const Home = () => {
             </DropdownMenu>
           </div>
 
-          {/* Mobile Spacer */}
-          <div className="md:hidden w-10"></div>
+          {/* Mobile Theme Toggle */}
+          <div className="md:hidden flex items-center">
+            <ModeToggle />
+          </div>
         </div>
       </header>
 
@@ -641,11 +645,11 @@ const Home = () => {
               variant="ghost"
               size="icon"
               onClick={goToPreviousDay}
-              className="text-emerald-700 hover:bg-emerald-50"
+              className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>
-            <h2 className="text-2xl font-bold text-gray-800">
+            <h2 className="text-2xl font-bold text-foreground">
               {formattedDate}
             </h2>
             <Button
@@ -653,7 +657,7 @@ const Home = () => {
               size="icon"
               onClick={goToNextDay}
               disabled={isNextDayDisabled()}
-              className={`text-emerald-700 hover:bg-emerald-50 ${
+              className={`text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 ${
                 isNextDayDisabled() ? "opacity-50 cursor-not-allowed" : ""
               }`}
             >
@@ -664,7 +668,7 @@ const Home = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => setSelectedDate(new Date())}
-                className="ml-4 text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-300"
+                className="ml-4 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:border-emerald-300 dark:hover:border-emerald-700"
               >
                 Present Day
               </Button>
@@ -672,16 +676,16 @@ const Home = () => {
           </div>
         </div>
 
-        <Card className="mb-6 border-emerald-100">
+        <Card className="mb-6 border-emerald-100 dark:border-emerald-900">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-medium text-gray-800">
+                <h3 className="text-lg font-medium text-foreground">
                   {isToday()
                     ? "Today's Progress"
                     : "Progress for Selected Date"}
                 </h3>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   {timeWindows.reduce(
                     (count, window) =>
                       count +
@@ -696,8 +700,8 @@ const Home = () => {
                   medications taken
                 </p>
               </div>
-              <div className="w-24 h-24 rounded-full flex items-center justify-center border-8 border-emerald-100">
-                <span className="text-2xl font-bold text-emerald-600">
+              <div className="w-24 h-24 rounded-full flex items-center justify-center border-8 border-emerald-100 dark:border-emerald-900">
+                <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                   {timeWindows.length > 0
                     ? Math.round(
                         (timeWindows.reduce(
@@ -722,7 +726,7 @@ const Home = () => {
           </CardContent>
         </Card>
 
-        <h3 className="mb-4 text-xl font-semibold text-gray-800">
+        <h3 className="mb-4 text-xl font-semibold text-foreground">
           Medication Time Windows
         </h3>
 
@@ -731,24 +735,24 @@ const Home = () => {
             <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-emerald-500"></div>
           </div>
         ) : timeWindows.length === 0 ? (
-          <Card className="border-emerald-100">
+          <Card className="border-emerald-100 dark:border-emerald-900">
             <CardContent className="p-8 text-center">
               <div className="flex flex-col items-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <Calendar className="w-8 h-8 text-emerald-600" />
+                <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center">
+                  <Calendar className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-2">
+                  <h3 className="text-lg font-medium text-foreground mb-2">
                     No reminders set for the requested date
                   </h3>
-                  <p className="text-gray-600">
+                  <p className="text-muted-foreground">
                     {formatDateForDisplay(selectedDate)}
                   </p>
                 </div>
                 {isToday() && (
                   <Button
                     onClick={() => setAddMedicationOpen(true)}
-                    className="bg-emerald-600 hover:bg-emerald-700 mt-4"
+                    className="bg-emerald-600 text-white hover:bg-emerald-700 mt-4"
                   >
                     <Plus className="w-4 h-4 mr-2" />
                     Add Your First Reminder
@@ -799,11 +803,11 @@ const Home = () => {
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-10 bg-white border-t border-gray-200 shadow-lg">
+      <nav className="fixed bottom-0 left-0 right-0 z-10 bg-card border-t border-border shadow-lg">
         <div className="container flex items-center justify-around h-16 px-4 mx-auto">
           <Button
             variant="ghost"
-            className="flex flex-col items-center justify-center h-full text-emerald-700"
+            className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
           >
             <Calendar className="w-5 h-5 mb-1" />
             <span className="text-xs">Today</span>
@@ -813,7 +817,7 @@ const Home = () => {
             <DialogTrigger asChild>
               <Button
                 variant="ghost"
-                className="flex flex-col items-center justify-center h-full text-emerald-700"
+                className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
               >
                 <Plus className="w-5 h-5 mb-1" />
                 <span className="text-xs">Add</span>
@@ -828,7 +832,7 @@ const Home = () => {
             <DialogTrigger asChild>
               <Button
                 variant="ghost"
-                className="flex flex-col items-center justify-center h-full text-emerald-700"
+                className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
               >
                 <Bell className="w-5 h-5 mb-1" />
                 <span className="text-xs">Reminders</span>
@@ -844,7 +848,7 @@ const Home = () => {
 
           <Button
             variant="ghost"
-            className="flex flex-col items-center justify-center h-full text-emerald-700"
+            className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
           >
             <Settings className="w-5 h-5 mb-1" />
             <span className="text-xs">Settings</span>
