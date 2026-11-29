@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -26,7 +26,7 @@ import {
 import MedicationTimeWindow from "./MedicationTimeWindow";
 import AddMedicationForm from "./AddMedicationForm";
 import NotificationDashboard from "./NotificationDashboard";
-import { getUserDetail } from "@/api/service";
+import { getUserDetail, type ApiTimeWindow } from "@/api/service";
 import { ModeToggle } from "./theme/mode-toggle";
 import { THEME_STORAGE_KEY } from "./theme/theme-context";
 
@@ -36,6 +36,11 @@ interface TimeWindow {
   planet?: string;
   timeRange: string;
   medications: Medication[];
+  windowStartTime?: string;
+  isActive?: boolean;
+  isNext?: boolean;
+  isPast?: boolean;
+  remainingTime?: string;
 }
 
 interface Medication {
@@ -43,9 +48,97 @@ interface Medication {
   name: string;
   dosage: string;
   taken: boolean;
-  schedule?: string;
+  schedule?: object;
   notify?: boolean;
 }
+
+// Helper function to format date for API (DD-MM-YYYY)
+const formatDateForAPI = (date: Date): string => {
+  const day = date.getDate().toString().padStart(2, "0");
+  const month = (date.getMonth() + 1).toString().padStart(2, "0");
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+};
+
+// Helper function to format time from 24-hour to 12-hour AM/PM format
+const formatTime = (
+  time24: string,
+  includeDate: boolean = false,
+  dateToShow?: Date,
+): string => {
+  const [hours, minutes] = time24.split(":").map(Number);
+  const period = hours >= 12 ? "PM" : "AM";
+  const hours12 = hours % 12 || 12;
+  const timeStr = `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
+
+  if (includeDate && dateToShow) {
+    const dateStr = dateToShow.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+    return `${timeStr} (${dateStr})`;
+  }
+
+  return timeStr;
+};
+
+// Helper function to parse time range string into Date objects
+const parseTimeRange = (timeStr: string): Date => {
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+};
+
+// Helper function to parse AM/PM time string into Date objects
+const parseAMPMTime = (timeStr: string): Date => {
+  const [time, period] = timeStr.trim().split(" ");
+  const [hours, minutes] = time.split(":").map(Number);
+  let hour24 = hours;
+
+  if (period === "PM" && hours !== 12) {
+    hour24 = hours + 12;
+  } else if (period === "AM" && hours === 12) {
+    hour24 = 0;
+  }
+
+  const date = new Date();
+  date.setHours(hour24, minutes, 0, 0);
+  return date;
+};
+
+// Helper function to calculate remaining time
+const calculateRemainingTime = (endTime: Date): string => {
+  const now = new Date();
+  const diffMs = endTime.getTime() - now.getTime();
+  if (diffMs <= 0) return "0m";
+
+  const diffMins = Math.floor(diffMs / 60000);
+  const hours = Math.floor(diffMins / 60);
+  const mins = diffMins % 60;
+
+  return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+};
+
+// Helper function to extract daily schedule from getUserDetail response
+const extractDailySchedule = (
+  response: Awaited<ReturnType<typeof getUserDetail>>,
+) => {
+  if (response && response.data) {
+    return {
+      windows: response.data.windows || [],
+      active: response.data.active || null,
+      next: response.data.next || null,
+    };
+  }
+
+  // Fallback to empty data if response is invalid
+  return {
+    windows: [],
+    active: null,
+    next: null,
+  };
+};
 
 const Home = () => {
   const navigate = useNavigate();
@@ -59,17 +152,9 @@ const Home = () => {
   // State for selected date
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
-  // Helper function to format date for API (DD-MM-YYYY)
-  const formatDateForAPI = (date: Date): string => {
-    const day = date.getDate().toString().padStart(2, "0");
-    const month = (date.getMonth() + 1).toString().padStart(2, "0");
-    const year = date.getFullYear();
-    return `${day}-${month}-${year}`;
-  };
-
   // State for time windows and city
   const [timeWindows, setTimeWindows] = useState<TimeWindow[]>([]);
-  const [city, setCity] = useState<string>(
+  const [, setCity] = useState<string>(
     () => localStorage.getItem("city") || "",
   );
 
@@ -112,11 +197,11 @@ const Home = () => {
   };
 
   // Function to handle medication status update from API response
-  const handleMedicationStatusUpdate = (updatedWindows: any[]) => {
+  const handleMedicationStatusUpdate = (updatedWindows: ApiTimeWindow[]) => {
     try {
       // Convert API time windows to our format
       const formattedWindows = updatedWindows.map(
-        (window: any, index: number) => {
+        (window: ApiTimeWindow, index: number) => {
           // Parse start and end times
           const [startHours] = window.start.split(":").map(Number);
           const [endHours] = window.end.split(":").map(Number);
@@ -127,7 +212,6 @@ const Home = () => {
             (endHours >= 0 && endHours < 6 && startHours > 18);
 
           // Calculate dates for display
-          const currentDate = new Date(selectedDate);
           const nextDate = new Date(selectedDate);
           nextDate.setDate(nextDate.getDate() + 1);
 
@@ -139,8 +223,8 @@ const Home = () => {
           // Convert meds from API format to our format - only include medications where show is true
           const medications = window.meds
             ? window.meds
-                .filter((med: any) => med.show === true) // Only show medications where show field is true
-                .map((med: any, medIndex: number) => ({
+                .filter((med) => med.show === true) // Only show medications where show field is true
+                .map((med, medIndex: number) => ({
                   id: `med-${index}-${medIndex}`,
                   name: med.name,
                   dosage: med.dosage || "1 tablet", // Use dosage field from backend or default
@@ -208,182 +292,101 @@ const Home = () => {
     return nextDay > today;
   };
 
-  // Helper function to format time from 24-hour to 12-hour AM/PM format
-  const formatTime = (
-    time24: string,
-    includeDate: boolean = false,
-    dateToShow?: Date,
-  ): string => {
-    const [hours, minutes] = time24.split(":").map(Number);
-    const period = hours >= 12 ? "PM" : "AM";
-    const hours12 = hours % 12 || 12;
-    const timeStr = `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
-
-    if (includeDate && dateToShow) {
-      const dateStr = dateToShow.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      });
-      return `${timeStr} (${dateStr})`;
-    }
-
-    return timeStr;
-  };
-
-  // Helper function to parse time range string into Date objects
-  const parseTimeRange = (timeStr: string): Date => {
-    const [hours, minutes] = timeStr.split(":").map(Number);
-    const date = new Date();
-    date.setHours(hours, minutes, 0, 0);
-    return date;
-  };
-
-  // Helper function to parse AM/PM time string into Date objects
-  const parseAMPMTime = (timeStr: string): Date => {
-    const [time, period] = timeStr.trim().split(" ");
-    const [hours, minutes] = time.split(":").map(Number);
-    let hour24 = hours;
-
-    if (period === "PM" && hours !== 12) {
-      hour24 = hours + 12;
-    } else if (period === "AM" && hours === 12) {
-      hour24 = 0;
-    }
-
-    const date = new Date();
-    date.setHours(hour24, minutes, 0, 0);
-    return date;
-  };
-
-  // Helper function to calculate remaining time
-  const calculateRemainingTime = (endTime: Date): string => {
-    const now = new Date();
-    const diffMs = endTime.getTime() - now.getTime();
-    if (diffMs <= 0) return "0m";
-
-    const diffMins = Math.floor(diffMs / 60000);
-    const hours = Math.floor(diffMins / 60);
-    const mins = diffMins % 60;
-
-    return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
-  };
-
   // Function to update time window statuses
-  const updateTimeWindowStatuses = (
-    windows: TimeWindow[],
-    activeWindow: ApiTimeWindow | null,
-    nextWindow: ApiTimeWindow | null,
-  ) => {
-    const now = new Date();
+  const updateTimeWindowStatuses = useCallback(
+    (
+      windows: TimeWindow[],
+      activeWindow: ApiTimeWindow | null,
+      nextWindow: ApiTimeWindow | null,
+    ) => {
+      const now = new Date();
 
-    // Find active and next window IDs
-    let activeWindowId = null;
-    let nextActiveWindowId = null;
-    let remainingTime = "";
+      // Find active and next window IDs
+      let activeWindowId = null;
+      let nextActiveWindowId = null;
+      let remainingTime = "";
 
-    if (activeWindow) {
-      const activeWindowObj = windows.find((w) => {
-        const [startHour, startMin] = activeWindow.start.split(":").map(Number);
-        const [endHour, endMin] = activeWindow.end.split(":").map(Number);
-        const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
-        const windowStartDate = parseAMPMTime(windowStartTime);
-        const windowEndDate = parseAMPMTime(windowEndTime);
+      if (activeWindow) {
+        const activeWindowObj = windows.find((w) => {
+          const [startHour] = activeWindow.start.split(":").map(Number);
+          const [endHour] = activeWindow.end.split(":").map(Number);
+          const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
+          const windowStartDate = parseAMPMTime(windowStartTime);
+          const windowEndDate = parseAMPMTime(windowEndTime);
 
-        return (
-          startHour === windowStartDate.getHours() &&
-          endHour === windowEndDate.getHours()
-        );
+          return (
+            startHour === windowStartDate.getHours() &&
+            endHour === windowEndDate.getHours()
+          );
+        });
+
+        if (activeWindowObj) {
+          activeWindowId = activeWindowObj.id;
+          const endTime = parseTimeRange(activeWindow.end);
+          remainingTime = calculateRemainingTime(endTime);
+        }
+      }
+
+      if (nextWindow) {
+        const nextWindowObj = windows.find((w) => {
+          const [startHour] = nextWindow.start.split(":").map(Number);
+          const [endHour] = nextWindow.end.split(":").map(Number);
+          const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
+          const windowStartDate = parseAMPMTime(windowStartTime);
+          const windowEndDate = parseAMPMTime(windowEndTime);
+
+          return (
+            startHour === windowStartDate.getHours() &&
+            endHour === windowEndDate.getHours()
+          );
+        });
+
+        if (nextWindowObj) {
+          nextActiveWindowId = nextWindowObj.id;
+        }
+      }
+
+      setTimeWindowStatus({
+        activeWindowId,
+        nextActiveWindowId,
+        remainingTime,
       });
 
-      if (activeWindowObj) {
-        activeWindowId = activeWindowObj.id;
-        const endTime = parseTimeRange(activeWindow.end);
-        remainingTime = calculateRemainingTime(endTime);
-      }
-    }
+      // Update window status flags
+      return windows.map((window) => {
+        const isActive = window.id === activeWindowId;
+        const isNext = window.id === nextActiveWindowId;
 
-    if (nextWindow) {
-      const nextWindowObj = windows.find((w) => {
-        const [startHour, startMin] = nextWindow.start.split(":").map(Number);
-        const [endHour, endMin] = nextWindow.end.split(":").map(Number);
-        const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
-        const windowStartDate = parseAMPMTime(windowStartTime);
-        const windowEndDate = parseAMPMTime(windowEndTime);
+        // Determine if window is in the past
+        const [, endTimeStr] = window.timeRange.split(" - ");
 
-        return (
-          startHour === windowStartDate.getHours() &&
-          endHour === windowEndDate.getHours()
-        );
+        // Check if this is a next-day window by looking for date in parentheses
+        const isNextDayWindow = endTimeStr.includes("(");
+
+        let endDate;
+        if (isNextDayWindow) {
+          // For next-day windows, create end date for tomorrow
+          const timeOnly = endTimeStr.split(" (")[0]; // Extract time before parentheses
+          endDate = parseAMPMTime(timeOnly);
+          endDate.setDate(endDate.getDate() + 1); // Set to next day
+        } else {
+          // For same-day windows, use current date
+          endDate = parseAMPMTime(endTimeStr);
+        }
+
+        const isPast = now > endDate && !isActive && !isNext;
+
+        return {
+          ...window,
+          isActive,
+          isNext,
+          isPast,
+          remainingTime: isActive ? remainingTime : undefined,
+        };
       });
-
-      if (nextWindowObj) {
-        nextActiveWindowId = nextWindowObj.id;
-      }
-    }
-
-    setTimeWindowStatus({
-      activeWindowId,
-      nextActiveWindowId,
-      remainingTime,
-    });
-
-    // Update window status flags
-    return windows.map((window) => {
-      const isActive = window.id === activeWindowId;
-      const isNext = window.id === nextActiveWindowId;
-
-      // Determine if window is in the past
-      const [startTimeStr, endTimeStr] = window.timeRange.split(" - ");
-
-      // Check if this is a next-day window by looking for date in parentheses
-      const isNextDayWindow = endTimeStr.includes("(");
-
-      let endDate;
-      if (isNextDayWindow) {
-        // For next-day windows, create end date for tomorrow
-        const timeOnly = endTimeStr.split(" (")[0]; // Extract time before parentheses
-        endDate = parseAMPMTime(timeOnly);
-        endDate.setDate(endDate.getDate() + 1); // Set to next day
-      } else {
-        // For same-day windows, use current date
-        endDate = parseAMPMTime(endTimeStr);
-      }
-
-      const isPast = now > endDate && !isActive && !isNext;
-
-      return {
-        ...window,
-        isActive,
-        isNext,
-        isPast,
-        remainingTime: isActive ? remainingTime : undefined,
-      };
-    });
-  };
-
-  // Helper function to extract daily schedule from getUserDetail response
-  const extractDailySchedule = (response: any) => {
-    if (response && response.data) {
-      return {
-        windows: response.data.windows || [],
-        active: response.data.active || null,
-        next: response.data.next || null,
-      };
-    }
-
-    // Fallback to empty data if response is invalid
-    return {
-      windows: [],
-      active: null,
-      next: null,
-    };
-  };
-
-  // Type definition for API time window
-  interface ApiTimeWindow {
-    start: string;
-    end: string;
-  }
+    },
+    [],
+  );
 
   // Helper function to format date for display (e.g., "02nd July, 2025")
   const formatDateForDisplay = (date: Date): string => {
@@ -446,7 +449,7 @@ const Home = () => {
         ) {
           // Convert API time windows to our format
           const formattedWindows = response.data.windows.map(
-            (window: any, index: number) => {
+            (window: ApiTimeWindow, index: number) => {
               // Parse start and end times
               const [startHours] = window.start.split(":").map(Number);
               const [endHours] = window.end.split(":").map(Number);
@@ -457,7 +460,6 @@ const Home = () => {
                 (endHours >= 0 && endHours < 6 && startHours > 18);
 
               // Calculate dates for display
-              const currentDate = new Date(selectedDate);
               const nextDate = new Date(selectedDate);
               nextDate.setDate(nextDate.getDate() + 1);
 
@@ -469,8 +471,8 @@ const Home = () => {
               // Convert meds from API format to our format - only include medications where show is true
               const medications = window.meds
                 ? window.meds
-                    .filter((med: any) => med.show === true) // Only show medications where show field is true
-                    .map((med: any, medIndex: number) => ({
+                    .filter((med) => med.show === true) // Only show medications where show field is true
+                    .map((med, medIndex: number) => ({
                       id: `med-${index}-${medIndex}`,
                       name: med.name,
                       dosage: med.dosage || "1 tablet", // Use dosage field from backend or default
@@ -530,7 +532,7 @@ const Home = () => {
     };
 
     fetchData();
-  }, [selectedDate]);
+  }, [selectedDate, updateTimeWindowStatuses]);
 
   // Check if selected date is today
   const isToday = () => {
@@ -761,7 +763,7 @@ const Home = () => {
           </Card>
         ) : (
           <div className="space-y-4">
-            {timeWindows.map((window: any) => (
+            {timeWindows.map((window) => (
               <div key={window.id} className="relative">
                 {window.isActive && (
                   <div className="absolute -top-3 right-0 bg-emerald-500 text-white text-xs px-3 py-1 rounded-full">

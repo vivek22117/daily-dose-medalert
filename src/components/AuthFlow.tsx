@@ -10,13 +10,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import {
   AlertCircle,
@@ -39,7 +32,7 @@ import { ModeToggle } from "./theme/mode-toggle";
 
 interface AuthFlowProps {
   isNewUser?: boolean;
-  onComplete?: (userData: any) => void;
+  onComplete?: (userData: Record<string, unknown>) => void;
   testMode?: boolean;
 }
 
@@ -52,8 +45,6 @@ const AuthFlow = ({
   const [phoneNumber, setPhoneNumber] = useState("");
   const [otp, setOtp] = useState("");
   const [city, setCity] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [welcomeMsg, setWelcomeMsg] = useState("");
@@ -369,20 +360,6 @@ const AuthFlow = ({
     );
     setFilteredCities(filtered);
     setShowCityDropdown(filtered.length > 0);
-  };
-
-  const handleProfileSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-
-    // For now, just complete the flow
-    // In a future implementation, we'll add API call to update user profile
-    onComplete({
-      phoneNumber,
-      name,
-      email,
-      city,
-    });
   };
 
   const renderStepContent = () => {

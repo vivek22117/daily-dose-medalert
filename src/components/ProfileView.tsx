@@ -123,7 +123,7 @@ const ProfileView = () => {
       setSuccess("");
 
       // Prepare payload
-      const payload: any = {
+      const payload: Record<string, string> = {
         phone: userData.phone, // Current phone number is required
       };
 

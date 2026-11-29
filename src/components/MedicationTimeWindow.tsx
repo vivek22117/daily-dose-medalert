@@ -8,7 +8,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Clock, Check, Bell, BellOff, Edit3, Trash2 } from "lucide-react";
 import {
@@ -17,7 +16,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { updateMedStatus, deleteMedNotification } from "@/api/service";
+import {
+  updateMedStatus,
+  deleteMedNotification,
+  type ApiTimeWindow,
+} from "@/api/service";
 
 interface Medication {
   id: string;
@@ -49,7 +52,7 @@ interface MedicationTimeWindowProps {
   notificationEnabled?: boolean;
   onToggleNotification?: (id: string, enabled: boolean) => void;
   windowStartTime?: string;
-  onMedicationStatusUpdate?: (updatedWindows: any[]) => void;
+  onMedicationStatusUpdate?: (updatedWindows: ApiTimeWindow[]) => void;
 }
 
 const MedicationTimeWindow = ({

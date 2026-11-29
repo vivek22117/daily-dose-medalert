@@ -4,8 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { motion } from "framer-motion";
 import {
-  Clock,
-  Plus,
   Pill,
   Bell,
   ChevronLeft,
@@ -30,10 +28,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -143,7 +139,7 @@ const AddMedicationForm = ({
     const grouped = getGroupedTimeWindows();
     const formatted: Array<{ id: string; label: string; value: string }> = [];
 
-    Object.entries(grouped).forEach(([periodName, windows]) => {
+    Object.values(grouped).forEach((windows) => {
       windows.forEach((window, index) => {
         const startTime = formatTime(window.start);
         const endTime = formatTime(window.end);
@@ -346,7 +342,7 @@ const AddMedicationForm = ({
     }
 
     // Construct schedule field as JSON object based on frequency
-    let schedule: any = {};
+    let schedule: Record<string, string> = {};
 
     switch (data.frequency) {
       case "daily":
@@ -423,7 +419,10 @@ const AddMedicationForm = ({
     }
   };
 
-  const updateFormData = (field: keyof FormValues, value: any) => {
+  const updateFormData = (
+    field: keyof FormValues,
+    value: FormValues[keyof FormValues],
+  ) => {
     try {
       setValue(field, value);
       setFormData({ ...formData, [field]: value });
@@ -443,7 +442,7 @@ const AddMedicationForm = ({
         if (response && response.windows && response.windows.length > 0) {
           // Map the API response to our TimeWindow interface
           const mappedWindows: TimeWindow[] = response.windows.map(
-            (window: any) => {
+            (window: { name?: string; start: string; end: string }) => {
               // Generate a name based on the time of day if not provided
               let name = window.name;
               if (!name) {

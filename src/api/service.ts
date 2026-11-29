@@ -12,7 +12,7 @@ export const login = async (phone) => {
   return response;
 };
 
-export const verifyOtp = async (data: any) => {
+export const verifyOtp = async (data: { phone: string; otp: string }) => {
   const response = await request({
     url: "/verify",
     method: "POST",
@@ -36,6 +36,21 @@ export const welcomeMessage = async () => {
 export interface TimeWindow {
   start: string;
   end: string;
+}
+
+export interface ApiMedication {
+  name: string;
+  dosage?: string;
+  isTaken?: boolean;
+  schedule?: object;
+  notify?: boolean;
+  show?: boolean;
+}
+
+export interface ApiTimeWindow extends TimeWindow {
+  name?: string;
+  planet?: string;
+  meds?: ApiMedication[];
 }
 
 export interface DailyScheduleResponse {
@@ -76,7 +91,7 @@ export const getUserDetail = async (date?: string) => {
   return response;
 };
 
-export const updateUserDetail = async (data: any) => {
+export const updateUserDetail = async (data: unknown) => {
   const response = await request({
     url: "/update-usr-dtls",
     method: "PUT",
@@ -85,7 +100,7 @@ export const updateUserDetail = async (data: any) => {
   return response;
 };
 
-export const addMedNotification = async (data: any) => {
+export const addMedNotification = async (data: unknown) => {
   const phone = localStorage.getItem("phone");
   const response = await request({
     url: "/add-med-notification",
@@ -98,7 +113,7 @@ export const addMedNotification = async (data: any) => {
   return response;
 };
 
-export const updateNotificationData = async (data: any) => {
+export const updateNotificationData = async (data: unknown) => {
   const response = await request({
     url: "/set-dd-notification",
     method: "POST",

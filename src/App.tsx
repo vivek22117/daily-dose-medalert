@@ -9,6 +9,10 @@ import TermsAndConditions from "./components/TermsAndConditions";
 import { getUserDetail } from "./api/service";
 import routes from "tempo-routes";
 
+function TempoRoutes() {
+  return useRoutes(routes);
+}
+
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -97,7 +101,7 @@ function App() {
             element={<TermsAndConditions />}
           />
         </Routes>
-        {import.meta.env.VITE_TEMPO === "true" && useRoutes(routes)}
+        {import.meta.env.VITE_TEMPO === "true" && <TempoRoutes />}
       </Suspense>
     </div>
   );
