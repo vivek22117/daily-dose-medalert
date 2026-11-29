@@ -44,8 +44,6 @@ axiosClient.interceptors.response.use(
 export const request = async (config) => {
   try {
     const key = localStorage.getItem("key") || "";
-    const phone = localStorage.getItem("phone");
-
     // const deviceId = await AsyncStorage.getItem('@deviceId');
 
     if (!config.headers) {

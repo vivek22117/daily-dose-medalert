@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -26,7 +26,9 @@ import {
 import MedicationTimeWindow from "./MedicationTimeWindow";
 import AddMedicationForm from "./AddMedicationForm";
 import NotificationDashboard from "./NotificationDashboard";
-import { getUserDetail } from "@/api/service";
+import { getUserDetail, type ApiTimeWindow } from "@/api/service";
+import { ModeToggle } from "./theme/mode-toggle";
+import { THEME_STORAGE_KEY } from "./theme/theme-context";
 
 interface TimeWindow {
   id: string;
@@ -34,6 +36,11 @@ interface TimeWindow {
   planet?: string;
   timeRange: string;
   medications: Medication[];
+  windowStartTime?: string;
+  isActive?: boolean;
+  isNext?: boolean;
+  isPast?: boolean;
+  remainingTime?: string;
 }
 
 interface Medication {
@@ -41,26 +48,113 @@ interface Medication {
   name: string;
   dosage: string;
   taken: boolean;
-  schedule?: string;
+  schedule?: object;
   notify?: boolean;
 }
 
+// Helper function to format date for API (DD-MM-YYYY)
+const formatDateForAPI = (date: Date): string => {
+  const day = date.getDate().toString().padStart(2, "0");
+  const month = (date.getMonth() + 1).toString().padStart(2, "0");
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+};
+
+// Helper function to format time from 24-hour to 12-hour AM/PM format
+const formatTime = (
+  time24: string,
+  includeDate: boolean = false,
+  dateToShow?: Date,
+): string => {
+  const [hours, minutes] = time24.split(":").map(Number);
+  const period = hours >= 12 ? "PM" : "AM";
+  const hours12 = hours % 12 || 12;
+  const timeStr = `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
+
+  if (includeDate && dateToShow) {
+    const dateStr = dateToShow.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+    return `${timeStr} (${dateStr})`;
+  }
+
+  return timeStr;
+};
+
+// Helper function to parse time range string into Date objects
+const parseTimeRange = (timeStr: string): Date => {
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+};
+
+// Helper function to parse AM/PM time string into Date objects
+const parseAMPMTime = (timeStr: string): Date => {
+  const [time, period] = timeStr.trim().split(" ");
+  const [hours, minutes] = time.split(":").map(Number);
+  let hour24 = hours;
+
+  if (period === "PM" && hours !== 12) {
+    hour24 = hours + 12;
+  } else if (period === "AM" && hours === 12) {
+    hour24 = 0;
+  }
+
+  const date = new Date();
+  date.setHours(hour24, minutes, 0, 0);
+  return date;
+};
+
+// Helper function to calculate remaining time
+const calculateRemainingTime = (endTime: Date): string => {
+  const now = new Date();
+  const diffMs = endTime.getTime() - now.getTime();
+  if (diffMs <= 0) return "0m";
+
+  const diffMins = Math.floor(diffMs / 60000);
+  const hours = Math.floor(diffMins / 60);
+  const mins = diffMins % 60;
+
+  return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+};
+
+// Helper function to extract daily schedule from getUserDetail response
+const extractDailySchedule = (
+  response: Awaited<ReturnType<typeof getUserDetail>>,
+) => {
+  if (response && response.data) {
+    return {
+      windows: response.data.windows || [],
+      active: response.data.active || null,
+      next: response.data.next || null,
+    };
+  }
+
+  // Fallback to empty data if response is invalid
+  return {
+    windows: [],
+    active: null,
+    next: null,
+  };
+};
+
 const Home = () => {
   const navigate = useNavigate();
+
+  const handleLogout = () => {
+    const theme = localStorage.getItem(THEME_STORAGE_KEY);
+    localStorage.clear();
+    if (theme !== null) localStorage.setItem(THEME_STORAGE_KEY, theme);
+    window.location.href = "/";
+  };
   // State for selected date
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
-  // Helper function to format date for API (DD-MM-YYYY)
-  const formatDateForAPI = (date: Date): string => {
-    const day = date.getDate().toString().padStart(2, "0");
-    const month = (date.getMonth() + 1).toString().padStart(2, "0");
-    const year = date.getFullYear();
-    return `${day}-${month}-${year}`;
-  };
-
   // State for time windows and city
   const [timeWindows, setTimeWindows] = useState<TimeWindow[]>([]);
-  const [city, setCity] = useState<string>(
+  const [, setCity] = useState<string>(
     () => localStorage.getItem("city") || "",
   );
 
@@ -103,11 +197,11 @@ const Home = () => {
   };
 
   // Function to handle medication status update from API response
-  const handleMedicationStatusUpdate = (updatedWindows: any[]) => {
+  const handleMedicationStatusUpdate = (updatedWindows: ApiTimeWindow[]) => {
     try {
       // Convert API time windows to our format
       const formattedWindows = updatedWindows.map(
-        (window: any, index: number) => {
+        (window: ApiTimeWindow, index: number) => {
           // Parse start and end times
           const [startHours] = window.start.split(":").map(Number);
           const [endHours] = window.end.split(":").map(Number);
@@ -118,7 +212,6 @@ const Home = () => {
             (endHours >= 0 && endHours < 6 && startHours > 18);
 
           // Calculate dates for display
-          const currentDate = new Date(selectedDate);
           const nextDate = new Date(selectedDate);
           nextDate.setDate(nextDate.getDate() + 1);
 
@@ -130,8 +223,8 @@ const Home = () => {
           // Convert meds from API format to our format - only include medications where show is true
           const medications = window.meds
             ? window.meds
-                .filter((med: any) => med.show === true) // Only show medications where show field is true
-                .map((med: any, medIndex: number) => ({
+                .filter((med) => med.show === true) // Only show medications where show field is true
+                .map((med, medIndex: number) => ({
                   id: `med-${index}-${medIndex}`,
                   name: med.name,
                   dosage: med.dosage || "1 tablet", // Use dosage field from backend or default
@@ -199,182 +292,101 @@ const Home = () => {
     return nextDay > today;
   };
 
-  // Helper function to format time from 24-hour to 12-hour AM/PM format
-  const formatTime = (
-    time24: string,
-    includeDate: boolean = false,
-    dateToShow?: Date,
-  ): string => {
-    const [hours, minutes] = time24.split(":").map(Number);
-    const period = hours >= 12 ? "PM" : "AM";
-    const hours12 = hours % 12 || 12;
-    const timeStr = `${hours12}:${minutes.toString().padStart(2, "0")} ${period}`;
-
-    if (includeDate && dateToShow) {
-      const dateStr = dateToShow.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      });
-      return `${timeStr} (${dateStr})`;
-    }
-
-    return timeStr;
-  };
-
-  // Helper function to parse time range string into Date objects
-  const parseTimeRange = (timeStr: string): Date => {
-    const [hours, minutes] = timeStr.split(":").map(Number);
-    const date = new Date();
-    date.setHours(hours, minutes, 0, 0);
-    return date;
-  };
-
-  // Helper function to parse AM/PM time string into Date objects
-  const parseAMPMTime = (timeStr: string): Date => {
-    const [time, period] = timeStr.trim().split(" ");
-    const [hours, minutes] = time.split(":").map(Number);
-    let hour24 = hours;
-
-    if (period === "PM" && hours !== 12) {
-      hour24 = hours + 12;
-    } else if (period === "AM" && hours === 12) {
-      hour24 = 0;
-    }
-
-    const date = new Date();
-    date.setHours(hour24, minutes, 0, 0);
-    return date;
-  };
-
-  // Helper function to calculate remaining time
-  const calculateRemainingTime = (endTime: Date): string => {
-    const now = new Date();
-    const diffMs = endTime.getTime() - now.getTime();
-    if (diffMs <= 0) return "0m";
-
-    const diffMins = Math.floor(diffMs / 60000);
-    const hours = Math.floor(diffMins / 60);
-    const mins = diffMins % 60;
-
-    return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
-  };
-
   // Function to update time window statuses
-  const updateTimeWindowStatuses = (
-    windows: TimeWindow[],
-    activeWindow: ApiTimeWindow | null,
-    nextWindow: ApiTimeWindow | null,
-  ) => {
-    const now = new Date();
+  const updateTimeWindowStatuses = useCallback(
+    (
+      windows: TimeWindow[],
+      activeWindow: ApiTimeWindow | null,
+      nextWindow: ApiTimeWindow | null,
+    ) => {
+      const now = new Date();
 
-    // Find active and next window IDs
-    let activeWindowId = null;
-    let nextActiveWindowId = null;
-    let remainingTime = "";
+      // Find active and next window IDs
+      let activeWindowId = null;
+      let nextActiveWindowId = null;
+      let remainingTime = "";
 
-    if (activeWindow) {
-      const activeWindowObj = windows.find((w) => {
-        const [startHour, startMin] = activeWindow.start.split(":").map(Number);
-        const [endHour, endMin] = activeWindow.end.split(":").map(Number);
-        const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
-        const windowStartDate = parseAMPMTime(windowStartTime);
-        const windowEndDate = parseAMPMTime(windowEndTime);
+      if (activeWindow) {
+        const activeWindowObj = windows.find((w) => {
+          const [startHour] = activeWindow.start.split(":").map(Number);
+          const [endHour] = activeWindow.end.split(":").map(Number);
+          const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
+          const windowStartDate = parseAMPMTime(windowStartTime);
+          const windowEndDate = parseAMPMTime(windowEndTime);
 
-        return (
-          startHour === windowStartDate.getHours() &&
-          endHour === windowEndDate.getHours()
-        );
+          return (
+            startHour === windowStartDate.getHours() &&
+            endHour === windowEndDate.getHours()
+          );
+        });
+
+        if (activeWindowObj) {
+          activeWindowId = activeWindowObj.id;
+          const endTime = parseTimeRange(activeWindow.end);
+          remainingTime = calculateRemainingTime(endTime);
+        }
+      }
+
+      if (nextWindow) {
+        const nextWindowObj = windows.find((w) => {
+          const [startHour] = nextWindow.start.split(":").map(Number);
+          const [endHour] = nextWindow.end.split(":").map(Number);
+          const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
+          const windowStartDate = parseAMPMTime(windowStartTime);
+          const windowEndDate = parseAMPMTime(windowEndTime);
+
+          return (
+            startHour === windowStartDate.getHours() &&
+            endHour === windowEndDate.getHours()
+          );
+        });
+
+        if (nextWindowObj) {
+          nextActiveWindowId = nextWindowObj.id;
+        }
+      }
+
+      setTimeWindowStatus({
+        activeWindowId,
+        nextActiveWindowId,
+        remainingTime,
       });
 
-      if (activeWindowObj) {
-        activeWindowId = activeWindowObj.id;
-        const endTime = parseTimeRange(activeWindow.end);
-        remainingTime = calculateRemainingTime(endTime);
-      }
-    }
+      // Update window status flags
+      return windows.map((window) => {
+        const isActive = window.id === activeWindowId;
+        const isNext = window.id === nextActiveWindowId;
 
-    if (nextWindow) {
-      const nextWindowObj = windows.find((w) => {
-        const [startHour, startMin] = nextWindow.start.split(":").map(Number);
-        const [endHour, endMin] = nextWindow.end.split(":").map(Number);
-        const [windowStartTime, windowEndTime] = w.timeRange.split(" - ");
-        const windowStartDate = parseAMPMTime(windowStartTime);
-        const windowEndDate = parseAMPMTime(windowEndTime);
+        // Determine if window is in the past
+        const [, endTimeStr] = window.timeRange.split(" - ");
 
-        return (
-          startHour === windowStartDate.getHours() &&
-          endHour === windowEndDate.getHours()
-        );
+        // Check if this is a next-day window by looking for date in parentheses
+        const isNextDayWindow = endTimeStr.includes("(");
+
+        let endDate;
+        if (isNextDayWindow) {
+          // For next-day windows, create end date for tomorrow
+          const timeOnly = endTimeStr.split(" (")[0]; // Extract time before parentheses
+          endDate = parseAMPMTime(timeOnly);
+          endDate.setDate(endDate.getDate() + 1); // Set to next day
+        } else {
+          // For same-day windows, use current date
+          endDate = parseAMPMTime(endTimeStr);
+        }
+
+        const isPast = now > endDate && !isActive && !isNext;
+
+        return {
+          ...window,
+          isActive,
+          isNext,
+          isPast,
+          remainingTime: isActive ? remainingTime : undefined,
+        };
       });
-
-      if (nextWindowObj) {
-        nextActiveWindowId = nextWindowObj.id;
-      }
-    }
-
-    setTimeWindowStatus({
-      activeWindowId,
-      nextActiveWindowId,
-      remainingTime,
-    });
-
-    // Update window status flags
-    return windows.map((window) => {
-      const isActive = window.id === activeWindowId;
-      const isNext = window.id === nextActiveWindowId;
-
-      // Determine if window is in the past
-      const [startTimeStr, endTimeStr] = window.timeRange.split(" - ");
-
-      // Check if this is a next-day window by looking for date in parentheses
-      const isNextDayWindow = endTimeStr.includes("(");
-
-      let endDate;
-      if (isNextDayWindow) {
-        // For next-day windows, create end date for tomorrow
-        const timeOnly = endTimeStr.split(" (")[0]; // Extract time before parentheses
-        endDate = parseAMPMTime(timeOnly);
-        endDate.setDate(endDate.getDate() + 1); // Set to next day
-      } else {
-        // For same-day windows, use current date
-        endDate = parseAMPMTime(endTimeStr);
-      }
-
-      const isPast = now > endDate && !isActive && !isNext;
-
-      return {
-        ...window,
-        isActive,
-        isNext,
-        isPast,
-        remainingTime: isActive ? remainingTime : undefined,
-      };
-    });
-  };
-
-  // Helper function to extract daily schedule from getUserDetail response
-  const extractDailySchedule = (response: any) => {
-    if (response && response.data) {
-      return {
-        windows: response.data.windows || [],
-        active: response.data.active || null,
-        next: response.data.next || null,
-      };
-    }
-
-    // Fallback to empty data if response is invalid
-    return {
-      windows: [],
-      active: null,
-      next: null,
-    };
-  };
-
-  // Type definition for API time window
-  interface ApiTimeWindow {
-    start: string;
-    end: string;
-  }
+    },
+    [],
+  );
 
   // Helper function to format date for display (e.g., "02nd July, 2025")
   const formatDateForDisplay = (date: Date): string => {
@@ -437,7 +449,7 @@ const Home = () => {
         ) {
           // Convert API time windows to our format
           const formattedWindows = response.data.windows.map(
-            (window: any, index: number) => {
+            (window: ApiTimeWindow, index: number) => {
               // Parse start and end times
               const [startHours] = window.start.split(":").map(Number);
               const [endHours] = window.end.split(":").map(Number);
@@ -448,7 +460,6 @@ const Home = () => {
                 (endHours >= 0 && endHours < 6 && startHours > 18);
 
               // Calculate dates for display
-              const currentDate = new Date(selectedDate);
               const nextDate = new Date(selectedDate);
               nextDate.setDate(nextDate.getDate() + 1);
 
@@ -460,8 +471,8 @@ const Home = () => {
               // Convert meds from API format to our format - only include medications where show is true
               const medications = window.meds
                 ? window.meds
-                    .filter((med: any) => med.show === true) // Only show medications where show field is true
-                    .map((med: any, medIndex: number) => ({
+                    .filter((med) => med.show === true) // Only show medications where show field is true
+                    .map((med, medIndex: number) => ({
                       id: `med-${index}-${medIndex}`,
                       name: med.name,
                       dosage: med.dosage || "1 tablet", // Use dosage field from backend or default
@@ -521,7 +532,7 @@ const Home = () => {
     };
 
     fetchData();
-  }, [selectedDate]);
+  }, [selectedDate, updateTimeWindowStatuses]);
 
   // Check if selected date is today
   const isToday = () => {
@@ -534,9 +545,9 @@ const Home = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-muted/40">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+      <header className="sticky top-0 z-10 bg-card border-b border-border shadow-sm">
         <div className="container flex items-center justify-between h-16 px-4 mx-auto">
           {/* Desktop View */}
           <div className="hidden md:flex items-center">
@@ -544,7 +555,7 @@ const Home = () => {
               variant="outline"
               size="sm"
               onClick={() => navigate("/landing")}
-              className="text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-300"
+              className="text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:border-emerald-300 dark:hover:border-emerald-700"
             >
               Today's Thought
             </Button>
@@ -554,7 +565,7 @@ const Home = () => {
           <div className="md:hidden flex items-center">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-emerald-700">
+                <Button variant="ghost" size="sm" className="text-emerald-700 dark:text-emerald-400">
                   <Menu className="w-5 h-5" />
                 </Button>
               </DropdownMenuTrigger>
@@ -569,12 +580,7 @@ const Home = () => {
                   <span>Profile</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => {
-                    // Clear all local storage data
-                    localStorage.clear();
-                    // Redirect to login page
-                    window.location.href = "/";
-                  }}
+                  onClick={handleLogout}
                 >
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Logout</span>
@@ -585,22 +591,23 @@ const Home = () => {
 
           {/* App Title - Centered */}
           <div className="flex items-center space-x-2 absolute left-1/2 transform -translate-x-1/2">
-            <Calendar className="w-6 h-6 text-emerald-600" />
-            <h1 className="text-xl font-semibold text-emerald-700">
+            <Calendar className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+            <h1 className="text-xl font-semibold text-emerald-700 dark:text-emerald-400">
               MedRemind
             </h1>
           </div>
 
           {/* Desktop Profile Menu */}
-          <div className="hidden md:flex items-center">
+          <div className="hidden md:flex items-center gap-2">
+            <ModeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Avatar className="w-8 h-8 border border-emerald-200 cursor-pointer">
+                <Avatar className="w-8 h-8 border border-emerald-200 dark:border-emerald-800 cursor-pointer">
                   <AvatarImage
                     src="https://api.dicebear.com/7.x/avataaars/svg?seed=user123"
                     alt="User"
                   />
-                  <AvatarFallback className="bg-emerald-100 text-emerald-700">
+                  <AvatarFallback className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">
                     US
                   </AvatarFallback>
                 </Avatar>
@@ -614,12 +621,7 @@ const Home = () => {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={() => {
-                    // Clear all local storage data
-                    localStorage.clear();
-                    // Redirect to login page
-                    window.location.href = "/";
-                  }}
+                  onClick={handleLogout}
                 >
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Logout</span>
@@ -628,8 +630,10 @@ const Home = () => {
             </DropdownMenu>
           </div>
 
-          {/* Mobile Spacer */}
-          <div className="md:hidden w-10"></div>
+          {/* Mobile Theme Toggle */}
+          <div className="md:hidden flex items-center">
+            <ModeToggle />
+          </div>
         </div>
       </header>
 
@@ -641,11 +645,11 @@ const Home = () => {
               variant="ghost"
               size="icon"
               onClick={goToPreviousDay}
-              className="text-emerald-700 hover:bg-emerald-50"
+              className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>
-            <h2 className="text-2xl font-bold text-gray-800">
+            <h2 className="text-2xl font-bold text-foreground">
               {formattedDate}
             </h2>
             <Button
@@ -653,7 +657,7 @@ const Home = () => {
               size="icon"
               onClick={goToNextDay}
               disabled={isNextDayDisabled()}
-              className={`text-emerald-700 hover:bg-emerald-50 ${
+              className={`text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 ${
                 isNextDayDisabled() ? "opacity-50 cursor-not-allowed" : ""
               }`}
             >
@@ -664,7 +668,7 @@ const Home = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => setSelectedDate(new Date())}
-                className="ml-4 text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-300"
+                className="ml-4 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:border-emerald-300 dark:hover:border-emerald-700"
               >
                 Present Day
               </Button>
@@ -672,16 +676,16 @@ const Home = () => {
           </div>
         </div>
 
-        <Card className="mb-6 border-emerald-100">
+        <Card className="mb-6 border-emerald-100 dark:border-emerald-900">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-medium text-gray-800">
+                <h3 className="text-lg font-medium text-foreground">
                   {isToday()
                     ? "Today's Progress"
                     : "Progress for Selected Date"}
                 </h3>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   {timeWindows.reduce(
                     (count, window) =>
                       count +
@@ -696,8 +700,8 @@ const Home = () => {
                   medications taken
                 </p>
               </div>
-              <div className="w-24 h-24 rounded-full flex items-center justify-center border-8 border-emerald-100">
-                <span className="text-2xl font-bold text-emerald-600">
+              <div className="w-24 h-24 rounded-full flex items-center justify-center border-8 border-emerald-100 dark:border-emerald-900">
+                <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                   {timeWindows.length > 0
                     ? Math.round(
                         (timeWindows.reduce(
@@ -722,7 +726,7 @@ const Home = () => {
           </CardContent>
         </Card>
 
-        <h3 className="mb-4 text-xl font-semibold text-gray-800">
+        <h3 className="mb-4 text-xl font-semibold text-foreground">
           Medication Time Windows
         </h3>
 
@@ -731,24 +735,24 @@ const Home = () => {
             <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-emerald-500"></div>
           </div>
         ) : timeWindows.length === 0 ? (
-          <Card className="border-emerald-100">
+          <Card className="border-emerald-100 dark:border-emerald-900">
             <CardContent className="p-8 text-center">
               <div className="flex flex-col items-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <Calendar className="w-8 h-8 text-emerald-600" />
+                <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center">
+                  <Calendar className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-2">
+                  <h3 className="text-lg font-medium text-foreground mb-2">
                     No reminders set for the requested date
                   </h3>
-                  <p className="text-gray-600">
+                  <p className="text-muted-foreground">
                     {formatDateForDisplay(selectedDate)}
                   </p>
                 </div>
                 {isToday() && (
                   <Button
                     onClick={() => setAddMedicationOpen(true)}
-                    className="bg-emerald-600 hover:bg-emerald-700 mt-4"
+                    className="bg-emerald-600 text-white hover:bg-emerald-700 mt-4"
                   >
                     <Plus className="w-4 h-4 mr-2" />
                     Add Your First Reminder
@@ -759,7 +763,7 @@ const Home = () => {
           </Card>
         ) : (
           <div className="space-y-4">
-            {timeWindows.map((window: any) => (
+            {timeWindows.map((window) => (
               <div key={window.id} className="relative">
                 {window.isActive && (
                   <div className="absolute -top-3 right-0 bg-emerald-500 text-white text-xs px-3 py-1 rounded-full">
@@ -799,11 +803,11 @@ const Home = () => {
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-10 bg-white border-t border-gray-200 shadow-lg">
+      <nav className="fixed bottom-0 left-0 right-0 z-10 bg-card border-t border-border shadow-lg">
         <div className="container flex items-center justify-around h-16 px-4 mx-auto">
           <Button
             variant="ghost"
-            className="flex flex-col items-center justify-center h-full text-emerald-700"
+            className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
           >
             <Calendar className="w-5 h-5 mb-1" />
             <span className="text-xs">Today</span>
@@ -813,7 +817,7 @@ const Home = () => {
             <DialogTrigger asChild>
               <Button
                 variant="ghost"
-                className="flex flex-col items-center justify-center h-full text-emerald-700"
+                className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
               >
                 <Plus className="w-5 h-5 mb-1" />
                 <span className="text-xs">Add</span>
@@ -828,7 +832,7 @@ const Home = () => {
             <DialogTrigger asChild>
               <Button
                 variant="ghost"
-                className="flex flex-col items-center justify-center h-full text-emerald-700"
+                className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
               >
                 <Bell className="w-5 h-5 mb-1" />
                 <span className="text-xs">Reminders</span>
@@ -844,7 +848,7 @@ const Home = () => {
 
           <Button
             variant="ghost"
-            className="flex flex-col items-center justify-center h-full text-emerald-700"
+            className="flex flex-col items-center justify-center h-full text-emerald-700 dark:text-emerald-400"
           >
             <Settings className="w-5 h-5 mb-1" />
             <span className="text-xs">Settings</span>

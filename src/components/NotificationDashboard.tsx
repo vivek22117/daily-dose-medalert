@@ -52,7 +52,6 @@ interface NotificationDashboardProps {
 }
 
 const NotificationDashboard = ({
-  onClose,
   selectedDate = new Date(),
 }: NotificationDashboardProps = {}) => {
   // Helper function to create a Date object from a time string (e.g., "8:00 AM")

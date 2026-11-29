@@ -4,8 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { motion } from "framer-motion";
 import {
-  Clock,
-  Plus,
   Pill,
   Bell,
   ChevronLeft,
@@ -30,10 +28,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -143,7 +139,7 @@ const AddMedicationForm = ({
     const grouped = getGroupedTimeWindows();
     const formatted: Array<{ id: string; label: string; value: string }> = [];
 
-    Object.entries(grouped).forEach(([periodName, windows]) => {
+    Object.values(grouped).forEach((windows) => {
       windows.forEach((window, index) => {
         const startTime = formatTime(window.start);
         const endTime = formatTime(window.end);
@@ -346,7 +342,7 @@ const AddMedicationForm = ({
     }
 
     // Construct schedule field as JSON object based on frequency
-    let schedule: any = {};
+    let schedule: Record<string, string> = {};
 
     switch (data.frequency) {
       case "daily":
@@ -423,7 +419,10 @@ const AddMedicationForm = ({
     }
   };
 
-  const updateFormData = (field: keyof FormValues, value: any) => {
+  const updateFormData = (
+    field: keyof FormValues,
+    value: FormValues[keyof FormValues],
+  ) => {
     try {
       setValue(field, value);
       setFormData({ ...formData, [field]: value });
@@ -443,7 +442,7 @@ const AddMedicationForm = ({
         if (response && response.windows && response.windows.length > 0) {
           // Map the API response to our TimeWindow interface
           const mappedWindows: TimeWindow[] = response.windows.map(
-            (window: any) => {
+            (window: { name?: string; start: string; end: string }) => {
               // Generate a name based on the time of day if not provided
               let name = window.name;
               if (!name) {
@@ -492,15 +491,15 @@ const AddMedicationForm = ({
   if (hasError) {
     return (
       <div className="p-4 sm:p-6 lg:p-8">
-        <Card className="w-full max-w-4xl mx-auto bg-white shadow-lg rounded-lg">
-          <CardHeader className="bg-red-50 border-b border-red-100">
-            <CardTitle className="text-xl text-red-800 flex items-center">
+        <Card className="w-full max-w-4xl mx-auto bg-card shadow-lg rounded-lg">
+          <CardHeader className="bg-red-50 dark:bg-red-950/40 border-b border-red-100 dark:border-red-900">
+            <CardTitle className="text-xl text-red-800 dark:text-red-300 flex items-center">
               <AlertCircle className="mr-2 h-5 w-5" />
               Error Loading Form
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6">
-            <p className="text-red-600 mb-4">{errorMessage}</p>
+            <p className="text-red-600 dark:text-red-400 mb-4">{errorMessage}</p>
             <Button
               onClick={() => {
                 setHasError(false);
@@ -518,9 +517,9 @@ const AddMedicationForm = ({
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-h-[90vh] overflow-y-auto">
-      <Card className="w-full max-w-4xl mx-auto bg-white shadow-lg rounded-lg">
-        <CardHeader className="bg-green-50 border-b border-green-100 sticky top-0 z-10">
-          <CardTitle className="text-xl text-green-800 flex items-center">
+      <Card className="w-full max-w-4xl mx-auto bg-card shadow-lg rounded-lg">
+        <CardHeader className="bg-green-50 dark:bg-green-950/40 border-b border-green-100 dark:border-green-900 sticky top-0 z-10">
+          <CardTitle className="text-xl text-green-800 dark:text-green-300 flex items-center">
             <Pill className="mr-2 h-5 w-5" />
             {step === 1 && "Add Medication - Basic Information"}
             {step === 2 && "Add Medication - Schedule"}
@@ -542,14 +541,14 @@ const AddMedicationForm = ({
                 className="space-y-4"
               >
                 <div className="space-y-2">
-                  <Label htmlFor="name" className="text-green-800">
+                  <Label htmlFor="name" className="text-green-800 dark:text-green-300">
                     Medication Name
                   </Label>
                   <Input
                     id="name"
                     placeholder="Enter medication name"
                     {...register("name")}
-                    className="border-green-200 focus:border-green-500"
+                    className="border-green-200 dark:border-green-800 focus:border-green-500"
                     onChange={(e) => {
                       register("name").onChange(e);
                       if (showNameError && e.target.value.trim().length >= 2) {
@@ -558,14 +557,14 @@ const AddMedicationForm = ({
                     }}
                   />
                   {errors.name && (
-                    <p className="text-red-500 text-sm mt-1">
+                    <p className="text-red-500 dark:text-red-400 text-sm mt-1">
                       {errors.name.message}
                     </p>
                   )}
                   {showNameError && (
-                    <Alert className="border-red-200 bg-red-50">
-                      <AlertCircle className="h-4 w-4 text-red-600" />
-                      <AlertDescription className="text-red-700">
+                    <Alert className="border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40">
+                      <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+                      <AlertDescription className="text-red-700 dark:text-red-400">
                         Please enter a medication name (at least 2 characters)
                         before proceeding to the next step.
                       </AlertDescription>
@@ -574,14 +573,14 @@ const AddMedicationForm = ({
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="dosage" className="text-green-800">
+                  <Label htmlFor="dosage" className="text-green-800 dark:text-green-300">
                     Dosage
                   </Label>
                   <Select
                     onValueChange={(value) => updateFormData("dosage", value)}
                     defaultValue={formData.dosage}
                   >
-                    <SelectTrigger className="border-green-200 focus:border-green-500 w-full">
+                    <SelectTrigger className="border-green-200 dark:border-green-800 focus:border-green-500 w-full">
                       <SelectValue placeholder="Select dosage" />
                     </SelectTrigger>
                     <SelectContent>
@@ -597,21 +596,21 @@ const AddMedicationForm = ({
                     </SelectContent>
                   </Select>
                   {errors.dosage && (
-                    <p className="text-red-500 text-sm mt-1">
+                    <p className="text-red-500 dark:text-red-400 text-sm mt-1">
                       {errors.dosage.message}
                     </p>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="notes" className="text-green-800">
+                  <Label htmlFor="notes" className="text-green-800 dark:text-green-300">
                     Notes (Optional)
                   </Label>
                   <Input
                     id="notes"
                     placeholder="Any special instructions"
                     {...register("notes")}
-                    className="border-green-200 focus:border-green-500"
+                    className="border-green-200 dark:border-green-800 focus:border-green-500"
                   />
                 </div>
               </motion.div>
@@ -625,14 +624,14 @@ const AddMedicationForm = ({
                 className="space-y-6"
               >
                 <div className="space-y-3">
-                  <Label className="text-green-800 block mb-2">Frequency</Label>
+                  <Label className="text-green-800 dark:text-green-300 block mb-2">Frequency</Label>
                   <Select
                     onValueChange={(value) =>
                       updateFormData("frequency", value)
                     }
                     defaultValue={formData.frequency}
                   >
-                    <SelectTrigger className="border-green-200 focus:border-green-500 w-full">
+                    <SelectTrigger className="border-green-200 dark:border-green-800 focus:border-green-500 w-full">
                       <SelectValue placeholder="Select frequency" />
                     </SelectTrigger>
                     <SelectContent>
@@ -644,7 +643,7 @@ const AddMedicationForm = ({
                     </SelectContent>
                   </Select>
                   {errors.frequency && (
-                    <p className="text-red-500 text-sm mt-1">
+                    <p className="text-red-500 dark:text-red-400 text-sm mt-1">
                       {errors.frequency.message}
                     </p>
                   )}
@@ -653,10 +652,10 @@ const AddMedicationForm = ({
                 {/* Time Window Selection based on frequency */}
                 {watch("frequency") === "daily" && (
                   <div className="space-y-3">
-                    <Label className="text-green-800 block mb-2">
+                    <Label className="text-green-800 dark:text-green-300 block mb-2">
                       Time Window
                       {isLoadingTimeWindows && (
-                        <span className="text-sm text-gray-500 ml-2">
+                        <span className="text-sm text-muted-foreground ml-2">
                           (Loading...)
                         </span>
                       )}
@@ -671,12 +670,12 @@ const AddMedicationForm = ({
                       {timeWindows.map((window) => (
                         <div
                           key={window.id}
-                          className="flex items-center space-x-2 border border-green-100 rounded-md p-3 hover:bg-green-50 transition-colors"
+                          className="flex items-center space-x-2 border border-green-100 dark:border-green-900 rounded-md p-3 hover:bg-green-50 dark:hover:bg-green-950/40 transition-colors"
                         >
                           <RadioGroupItem
                             value={window.value}
                             id={window.id}
-                            className="text-green-600"
+                            className="text-green-600 dark:text-green-400"
                           />
                           <Label
                             htmlFor={window.id}
@@ -692,10 +691,10 @@ const AddMedicationForm = ({
 
                 {watch("frequency") === "twice-daily" && (
                   <div className="space-y-3">
-                    <Label className="text-green-800 block mb-2">
+                    <Label className="text-green-800 dark:text-green-300 block mb-2">
                       Select Two Time Windows
                       {isLoadingTimeWindows && (
-                        <span className="text-sm text-gray-500 ml-2">
+                        <span className="text-sm text-muted-foreground ml-2">
                           (Loading...)
                         </span>
                       )}
@@ -704,7 +703,7 @@ const AddMedicationForm = ({
                       {timeWindows.map((window) => (
                         <div
                           key={window.id}
-                          className="flex items-center space-x-2 border border-green-100 rounded-md p-3 hover:bg-green-50 transition-colors"
+                          className="flex items-center space-x-2 border border-green-100 dark:border-green-900 rounded-md p-3 hover:bg-green-50 dark:hover:bg-green-950/40 transition-colors"
                         >
                           <Checkbox
                             id={`twice-${window.id}`}
@@ -737,7 +736,7 @@ const AddMedicationForm = ({
                         </div>
                       ))}
                     </div>
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-muted-foreground">
                       Select exactly 2 time windows
                     </p>
                   </div>
@@ -746,7 +745,7 @@ const AddMedicationForm = ({
                 {watch("frequency") === "weekly" && (
                   <div className="space-y-4">
                     <div className="space-y-3">
-                      <Label className="text-green-800 block mb-2">
+                      <Label className="text-green-800 dark:text-green-300 block mb-2">
                         Select Day of Week
                       </Label>
                       <Select
@@ -755,7 +754,7 @@ const AddMedicationForm = ({
                         }
                         defaultValue={formData.weekDay}
                       >
-                        <SelectTrigger className="border-green-200 focus:border-green-500 w-full">
+                        <SelectTrigger className="border-green-200 dark:border-green-800 focus:border-green-500 w-full">
                           <SelectValue placeholder="Select day" />
                         </SelectTrigger>
                         <SelectContent>
@@ -768,10 +767,10 @@ const AddMedicationForm = ({
                       </Select>
                     </div>
                     <div className="space-y-3">
-                      <Label className="text-green-800 block mb-2">
+                      <Label className="text-green-800 dark:text-green-300 block mb-2">
                         Time Window
                         {isLoadingTimeWindows && (
-                          <span className="text-sm text-gray-500 ml-2">
+                          <span className="text-sm text-muted-foreground ml-2">
                             (Loading...)
                           </span>
                         )}
@@ -786,12 +785,12 @@ const AddMedicationForm = ({
                         {timeWindows.map((window) => (
                           <div
                             key={window.id}
-                            className="flex items-center space-x-2 border border-green-100 rounded-md p-3 hover:bg-green-50 transition-colors"
+                            className="flex items-center space-x-2 border border-green-100 dark:border-green-900 rounded-md p-3 hover:bg-green-50 dark:hover:bg-green-950/40 transition-colors"
                           >
                             <RadioGroupItem
                               value={window.value}
                               id={`weekly-${window.id}`}
-                              className="text-green-600"
+                              className="text-green-600 dark:text-green-400"
                             />
                             <Label
                               htmlFor={`weekly-${window.id}`}
@@ -809,7 +808,7 @@ const AddMedicationForm = ({
                 {watch("frequency") === "monthly" && (
                   <div className="space-y-4">
                     <div className="space-y-3">
-                      <Label className="text-green-800 block mb-2">
+                      <Label className="text-green-800 dark:text-green-300 block mb-2">
                         Select Date of Month
                       </Label>
                       <Select
@@ -818,7 +817,7 @@ const AddMedicationForm = ({
                         }
                         defaultValue={formData.monthDate?.toString()}
                       >
-                        <SelectTrigger className="border-green-200 focus:border-green-500 w-full">
+                        <SelectTrigger className="border-green-200 dark:border-green-800 focus:border-green-500 w-full">
                           <SelectValue placeholder="Select date" />
                         </SelectTrigger>
                         <SelectContent>
@@ -831,10 +830,10 @@ const AddMedicationForm = ({
                       </Select>
                     </div>
                     <div className="space-y-3">
-                      <Label className="text-green-800 block mb-2">
+                      <Label className="text-green-800 dark:text-green-300 block mb-2">
                         Time Window
                         {isLoadingTimeWindows && (
-                          <span className="text-sm text-gray-500 ml-2">
+                          <span className="text-sm text-muted-foreground ml-2">
                             (Loading...)
                           </span>
                         )}
@@ -849,12 +848,12 @@ const AddMedicationForm = ({
                         {timeWindows.map((window) => (
                           <div
                             key={window.id}
-                            className="flex items-center space-x-2 border border-green-100 rounded-md p-3 hover:bg-green-50 transition-colors"
+                            className="flex items-center space-x-2 border border-green-100 dark:border-green-900 rounded-md p-3 hover:bg-green-50 dark:hover:bg-green-950/40 transition-colors"
                           >
                             <RadioGroupItem
                               value={window.value}
                               id={`monthly-${window.id}`}
-                              className="text-green-600"
+                              className="text-green-600 dark:text-green-400"
                             />
                             <Label
                               htmlFor={`monthly-${window.id}`}
@@ -872,7 +871,7 @@ const AddMedicationForm = ({
                 {watch("frequency") === "as-needed" && (
                   <div className="space-y-4">
                     <div className="space-y-3">
-                      <Label className="text-green-800 block mb-2">
+                      <Label className="text-green-800 dark:text-green-300 block mb-2">
                         Select Date
                       </Label>
                       <Dialog
@@ -882,7 +881,7 @@ const AddMedicationForm = ({
                         <DialogTrigger asChild>
                           <Button
                             variant="outline"
-                            className="w-full justify-start text-left font-normal border-green-200 focus:border-green-500"
+                            className="w-full justify-start text-left font-normal border-green-200 dark:border-green-800 focus:border-green-500"
                           >
                             <CalendarIcon className="mr-2 h-4 w-4" />
                             {watch("selectedDate")
@@ -911,10 +910,10 @@ const AddMedicationForm = ({
                       </Dialog>
                     </div>
                     <div className="space-y-3">
-                      <Label className="text-green-800 block mb-2">
+                      <Label className="text-green-800 dark:text-green-300 block mb-2">
                         Time Window
                         {isLoadingTimeWindows && (
-                          <span className="text-sm text-gray-500 ml-2">
+                          <span className="text-sm text-muted-foreground ml-2">
                             (Loading...)
                           </span>
                         )}
@@ -929,12 +928,12 @@ const AddMedicationForm = ({
                         {timeWindows.map((window) => (
                           <div
                             key={window.id}
-                            className="flex items-center space-x-2 border border-green-100 rounded-md p-3 hover:bg-green-50 transition-colors"
+                            className="flex items-center space-x-2 border border-green-100 dark:border-green-900 rounded-md p-3 hover:bg-green-50 dark:hover:bg-green-950/40 transition-colors"
                           >
                             <RadioGroupItem
                               value={window.value}
                               id={`as-needed-${window.id}`}
-                              className="text-green-600"
+                              className="text-green-600 dark:text-green-400"
                             />
                             <Label
                               htmlFor={`as-needed-${window.id}`}
@@ -961,10 +960,10 @@ const AddMedicationForm = ({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
-                      <Label className="text-green-800">
+                      <Label className="text-green-800 dark:text-green-300">
                         Enable Notifications
                       </Label>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-muted-foreground">
                         Receive reminders for this medication
                       </p>
                     </div>
@@ -986,40 +985,40 @@ const AddMedicationForm = ({
                 exit={{ opacity: 0, x: -20 }}
                 className="space-y-6"
               >
-                <div className="bg-green-50 p-6 rounded-lg">
-                  <h3 className="font-medium text-green-800 flex items-center mb-4">
+                <div className="bg-green-50 dark:bg-green-950/40 p-6 rounded-lg">
+                  <h3 className="font-medium text-green-800 dark:text-green-300 flex items-center mb-4">
                     <Bell className="mr-2 h-5 w-5" />
                     Review Your Medication Details
                   </h3>
                   <div className="space-y-3">
-                    <div className="flex justify-between items-center py-2 border-b border-green-200">
-                      <span className="font-medium text-gray-700">
+                    <div className="flex justify-between items-center py-2 border-b border-green-200 dark:border-green-800">
+                      <span className="font-medium text-foreground/80">
                         Medication Name:
                       </span>
-                      <span className="text-gray-900">
+                      <span className="text-foreground">
                         {watch("name") || "Not specified"}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center py-2 border-b border-green-200">
-                      <span className="font-medium text-gray-700">Dosage:</span>
-                      <span className="text-gray-900">
+                    <div className="flex justify-between items-center py-2 border-b border-green-200 dark:border-green-800">
+                      <span className="font-medium text-foreground/80">Dosage:</span>
+                      <span className="text-foreground">
                         {watch("dosage") || "Not specified"}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center py-2 border-b border-green-200">
-                      <span className="font-medium text-gray-700">
+                    <div className="flex justify-between items-center py-2 border-b border-green-200 dark:border-green-800">
+                      <span className="font-medium text-foreground/80">
                         Frequency:
                       </span>
-                      <span className="text-gray-900">
+                      <span className="text-foreground">
                         {frequencies.find((f) => f.id === watch("frequency"))
                           ?.label || "Not specified"}
                       </span>
                     </div>
-                    <div className="flex justify-between items-start py-2 border-b border-green-200">
-                      <span className="font-medium text-gray-700">
+                    <div className="flex justify-between items-start py-2 border-b border-green-200 dark:border-green-800">
+                      <span className="font-medium text-foreground/80">
                         Time Window:
                       </span>
-                      <span className="text-gray-900 text-right">
+                      <span className="text-foreground text-right">
                         {watch("frequency") === "twice-daily"
                           ? (watch("timeWindows") || [])
                               .map((tw) => {
@@ -1057,47 +1056,47 @@ const AddMedicationForm = ({
                       </span>
                     </div>
                     {watch("frequency") === "weekly" && (
-                      <div className="flex justify-between items-center py-2 border-b border-green-200">
-                        <span className="font-medium text-gray-700">Day:</span>
-                        <span className="text-gray-900">
+                      <div className="flex justify-between items-center py-2 border-b border-green-200 dark:border-green-800">
+                        <span className="font-medium text-foreground/80">Day:</span>
+                        <span className="text-foreground">
                           {weekDays.find((d) => d.id === watch("weekDay"))
                             ?.label || "Not specified"}
                         </span>
                       </div>
                     )}
                     {watch("frequency") === "monthly" && (
-                      <div className="flex justify-between items-center py-2 border-b border-green-200">
-                        <span className="font-medium text-gray-700">Date:</span>
-                        <span className="text-gray-900">
+                      <div className="flex justify-between items-center py-2 border-b border-green-200 dark:border-green-800">
+                        <span className="font-medium text-foreground/80">Date:</span>
+                        <span className="text-foreground">
                           {watch("monthDate") || "Not specified"}
                         </span>
                       </div>
                     )}
                     {watch("frequency") === "as-needed" && (
-                      <div className="flex justify-between items-center py-2 border-b border-green-200">
-                        <span className="font-medium text-gray-700">
+                      <div className="flex justify-between items-center py-2 border-b border-green-200 dark:border-green-800">
+                        <span className="font-medium text-foreground/80">
                           Selected Date:
                         </span>
-                        <span className="text-gray-900">
+                        <span className="text-foreground">
                           {watch("selectedDate")?.toDateString() ||
                             "Not specified"}
                         </span>
                       </div>
                     )}
-                    <div className="flex justify-between items-center py-2 border-b border-green-200">
-                      <span className="font-medium text-gray-700">
+                    <div className="flex justify-between items-center py-2 border-b border-green-200 dark:border-green-800">
+                      <span className="font-medium text-foreground/80">
                         Notifications:
                       </span>
-                      <span className="text-gray-900">
+                      <span className="text-foreground">
                         {watch("notifications") ? "Enabled" : "Disabled"}
                       </span>
                     </div>
                     {watch("notes") && (
                       <div className="flex justify-between items-start py-2">
-                        <span className="font-medium text-gray-700">
+                        <span className="font-medium text-foreground/80">
                           Notes:
                         </span>
-                        <span className="text-gray-900 text-right max-w-xs">
+                        <span className="text-foreground text-right max-w-xs">
                           {watch("notes")}
                         </span>
                       </div>
@@ -1108,13 +1107,13 @@ const AddMedicationForm = ({
             )}
           </CardContent>
 
-          <CardFooter className="flex justify-between border-t border-green-100 p-4 bg-green-50 sticky bottom-0 z-10">
+          <CardFooter className="flex justify-between border-t border-green-100 dark:border-green-900 p-4 bg-green-50 dark:bg-green-950/40 sticky bottom-0 z-10">
             {step > 1 ? (
               <Button
                 type="button"
                 variant="outline"
                 onClick={prevStep}
-                className="border-green-300 text-green-700 hover:bg-green-100"
+                className="border-green-300 dark:border-green-700 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40"
               >
                 <ChevronLeft className="mr-1 h-4 w-4" />
                 Back
@@ -1124,7 +1123,7 @@ const AddMedicationForm = ({
                 type="button"
                 variant="outline"
                 onClick={onCancel || onClose}
-                className="border-green-300 text-green-700 hover:bg-green-100"
+                className="border-green-300 dark:border-green-700 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40"
               >
                 Cancel
               </Button>
